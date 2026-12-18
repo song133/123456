@@ -1,0 +1,35 @@
+<!doctype html>
+<html lang="zh-CN"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no"><title>午夜禁宅</title>
+<style>
+html,body{margin:0;width:100%;height:100%;overflow:hidden;background:#08090d;color:#fff;font-family:sans-serif}canvas{display:block}
+#hud{position:fixed;inset:0;pointer-events:none;text-shadow:0 2px 5px #000}
+#top{padding:16px;font-size:14px}#msg{position:absolute;top:45%;width:100%;text-align:center;font-size:20px;color:#f4d8b0}
+#pad{position:absolute;bottom:22px;left:18px;display:grid;grid-template-columns:52px 52px 52px;grid-template-rows:52px 52px;gap:5px;pointer-events:auto}
+.ctrl{border:1px solid #aaa8;background:#2229;color:white;border-radius:12px;font-size:20px}
+#look{position:absolute;right:18px;bottom:28px;width:120px;height:120px;border:1px solid #aaa6;border-radius:50%;pointer-events:auto;background:#ffffff0b}
+#action{position:absolute;right:34px;bottom:165px;pointer-events:auto;border:1px solid #ddd;background:#342b;color:white;padding:12px 18px;border-radius:12px}
+</style></head><body><div id="hud"><div id="top">午夜禁宅 · 找到三把钥匙，打开大门<br>钥匙：<span id="keys">0/3</span>　小心屋里的东西……</div><div id="msg">醒来时，门已经锁上了。</div>
+<div id="pad"><button class="ctrl" style="grid-column:2" data-k="forward">▲</button><button class="ctrl" style="grid-column:1;grid-row:2" data-k="left">◀</button><button class="ctrl" style="grid-column:2;grid-row:2" data-k="back">▼</button><button class="ctrl" style="grid-column:3;grid-row:2" data-k="right">▶</button></div>
+<div id="look"></div><button id="action">交互</button></div>
+<script src="https://cdn.jsdelivr.net/npm/three@0.160.0/build/three.min.js"></script>
+<script>
+(()=>{const scene=new THREE.Scene();scene.background=new THREE.Color(0x08090d);scene.fog=new THREE.Fog(0x08090d,5,24);
+const camera=new THREE.PerspectiveCamera(72,innerWidth/innerHeight,.1,100);camera.position.set(0,1.65,7);
+const renderer=new THREE.WebGLRenderer({antialias:true});renderer.setSize(innerWidth,innerHeight);renderer.setPixelRatio(Math.min(devicePixelRatio,2));document.body.appendChild(renderer.domElement);
+scene.add(new THREE.HemisphereLight(0x667080,0x17100c,1.0));let lamp=new THREE.PointLight(0xffd4a0,18,12);lamp.position.set(0,3,0);scene.add(lamp);
+const mat=(c)=>new THREE.MeshStandardMaterial({color:c,roughness:.95});
+function box(x,y,z,w,h,d,m){let o=new THREE.Mesh(new THREE.BoxGeometry(w,h,d),m);o.position.set(x,y,z);scene.add(o);return o}
+box(0,-.15,0,18,.3,18,mat(0x292725));box(0,3,-9,18,6,.3,mat(0x302c2a));box(-9,3,0,.3,6,18,mat(0x302c2a));box(9,3,0,.3,6,18,mat(0x302c2a));box(0,3,9,18,6,.3,mat(0x302c2a));
+for(let z=-6;z<=6;z+=6){box(-3,3,z,.22,6,.22,mat(0x181615));box(3,3,z,.22,6,.22,mat(0x181615))}
+for(let i=0;i<7;i++){box(-7+i*2.2,2.95,-8.7,.9,.12,.3,mat(0x4b3b2c))}
+let keys=[];[[-6,0,-5],[6,0,3],[0,0,-7]].forEach(p=>{let k=new THREE.Mesh(new THREE.TorusGeometry(.22,.07,8,18),new THREE.MeshStandardMaterial({color:0xe3b84c,metalness:.7}));k.rotation.x=Math.PI/2;k.position.set(p[0],.8,p[2]);scene.add(k);keys.push(k)});
+let enemy=new THREE.Group();let body=new THREE.Mesh(new THREE.CapsuleGeometry(.48,.9,4,8),mat(0x5b5550));body.position.y=1;enemy.add(body);let head=new THREE.Mesh(new THREE.SphereGeometry(.38,12,10),mat(0xc5b5a0));head.position.y=1.85;enemy.add(head);let eyeMat=new THREE.MeshBasicMaterial({color:0xaa1111});for(let x of [-.14,.14]){let e=new THREE.Mesh(new THREE.SphereGeometry(.055,8,8),eyeMat);e.position.set(x,1.9,.32);enemy.add(e)}enemy.position.set(0,0,-5);scene.add(enemy);
+let held={},yaw=0,pitch=0,count=0,dead=false,won=false;
+function move(){if(dead||won)return;let speed=.075,dx=0,dz=0;if(held.forward)dz-=speed;if(held.back)dz+=speed;if(held.left)dx-=speed;if(held.right)dx+=speed;let c=Math.cos(yaw),s=Math.sin(yaw);camera.position.x+=dx*c+dz*s;camera.position.z+=-dx*s+dz*c;camera.position.x=Math.max(-8,Math.min(8,camera.position.x));camera.position.z=Math.max(-8,Math.min(8,camera.position.z));camera.rotation.set(pitch,yaw,0,'YXZ')}
+document.querySelectorAll('.ctrl').forEach(b=>{let k=b.dataset.k;b.onpointerdown=()=>{held[k]=true};b.onpointerup=b.onpointerleave=()=>held[k]=false});
+let look=document.getElementById('look'),last=null;look.onpointerdown=e=>{last=[e.clientX,e.clientY];look.setPointerCapture(e.pointerId)};look.onpointermove=e=>{if(!last)return;let dx=e.clientX-last[0],dy=e.clientY-last[1];yaw-=dx*.006;pitch=Math.max(-1,Math.min(1,pitch-dy*.005));last=[e.clientX,e.clientY]};look.onpointerup=()=>last=null;
+document.getElementById('action').onclick=()=>{if(dead||won)return;let p=camera.position;keys.forEach(k=>{if(k.visible&&k.position.distanceTo(p)<1.7){k.visible=false;count++;document.getElementById('keys').textContent=count+'/3';document.getElementById('msg').textContent='找到一把钥匙。别停下来……'}});if(p.distanceTo(new THREE.Vector3(0,0,8))<2){if(count===3){won=true;document.getElementById('msg').textContent='门开了！你逃出来了。'}else document.getElementById('msg').textContent='门锁着，还需要更多钥匙。'}};
+function loop(){requestAnimationFrame(loop);move();if(!dead&&!won){let p=enemy.position,dx=camera.position.x-p.x,dz=camera.position.z-p.z,dist=Math.hypot(dx,dz);if(dist<10){p.x+=dx/dist*.018;p.z+=dz/dist*.018}if(dist<.9){dead=true;document.getElementById('msg').textContent='她抓住了你。刷新页面再试一次。'}}renderer.render(scene,camera)}loop();
+onresize=()=>{camera.aspect=innerWidth/innerHeight;camera.updateProjectionMatrix();renderer.setSize(innerWidth,innerHeight)};
+})();
+</script></body></html>
